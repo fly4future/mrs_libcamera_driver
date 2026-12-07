@@ -26,6 +26,9 @@ static const std::unordered_map<uint32_t, std::string> map_format_raw = {
     {cam::ABGR8888.fourcc(), ros::RGBA8},
     // YUV encodings
     {cam::YUYV.fourcc(), ros::YUV422},
+    // planar YUV 4:2:0 from the ISP: only the Y (luma) plane is published, as MONO8.
+    // Gives an ISP-processed (black level, gamma, denoise) greyscale image at 1 byte/pixel.
+    {cam::YUV420.fourcc(), ros::MONO8},
     // Bayer encodings
     {cam::SRGGB8.fourcc(), ros::BAYER_RGGB8},
     {cam::SGRBG8.fourcc(), ros::BAYER_GRBG8},

@@ -112,6 +112,10 @@ namespace libcamera_driver
     // an 8-bit pixel_format was requested but the pipeline promoted it to 16 bit: narrow it back
     bool narrow8_ = false;
 
+    // YUV420 requested: publish only the Y plane (first stride*height bytes) as MONO8.
+    // 0 = publish the whole buffer.
+    size_t luma_size_ = 0;
+
     // dmabuf cache invalidate/flush around the CPU read of each frame. Necessary for correct
     // reads of NON-coherent capture buffers; pure overhead (cache ops over the whole frame) if
     // the buffers are already coherent. Exposed so it can be A/B'd on-device for the CPU it costs.
@@ -381,6 +385,11 @@ namespace libcamera_driver
     // ponytail: 4 is the RPi viewfinder/video default; raise it only if drops persist.
     scfg.bufferCount = std::max<unsigned int>(scfg.bufferCount, 4);
 
+    // YUV420 is published as MONO8 (Y plane only). Force full-range luma: the video role defaults
+    // to Rec709 (limited range, Y in 16..235), which lifts the black level and reduces contrast.
+    if (scfg.pixelFormat == libcamera::formats::YUV420)
+      scfg.colorSpace = libcamera::ColorSpace::Sycc;
+
     // store selected stream configuration
     const libcamera::StreamConfiguration selected_scfg = scfg;
 
@@ -502,6 +511,15 @@ namespace libcamera_driver
       img_step_ = img_width_;
       RCLCPP_INFO_STREAM(node_->get_logger(), "Requested " << selected_scfg.pixelFormat << " was promoted to " << scfg.pixelFormat << ", narrowing it back to "
                                                            << encoding_ << " (top byte)");
+    }
+
+    if (scfg.pixelFormat == libcamera::formats::YUV420)
+    {
+      luma_size_ = static_cast<size_t>(scfg.stride) * img_height_;
+      RCLCPP_INFO_STREAM(node_->get_logger(), "YUV420 selected: publishing only the Y (luma) plane as "
+                                                  << encoding_ << ", color space: " << (scfg.colorSpace ? scfg.colorSpace->toString() : "unset"));
+      if (scfg.colorSpace && scfg.colorSpace->range != libcamera::ColorSpace::Range::Full)
+        RCLCPP_WARN(node_->get_logger(), "YUV420 luma is limited range (16..235): the pipeline did not accept full range");
     }
 
     if (!dmabuf_sync_)
@@ -821,7 +839,7 @@ namespace libcamera_driver
               dropped = pending_.request; // worker hasn't taken the previous frame -> we drop it
             pending_.request = request;
             pending_.data = static_cast<const uint8_t*>(binfo.data);
-            pending_.size = binfo.size;
+            pending_.size = luma_size_ ? luma_size_ : binfo.size;
             pending_.fd = dmabuf_sync_ ? binfo.fd : -1;
             pending_.hdr = hdr;
           }

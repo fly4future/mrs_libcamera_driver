@@ -23,7 +23,8 @@ libcamera_driver:
   # pixel_format: "BGR888"
   # pixel_format: "YUYV"
   # pixel_format: "R16"       # MONO16
-  # pixel_format: "R8"        # MONO8
+  # pixel_format: "R8"        # MONO8, raw sensor data (bypasses the ISP: linear, no gamma -> looks dark under AE)
+  # pixel_format: "YUV420"    # MONO8, Y plane of the ISP output
   # pixel_format: "XRGB8888"
   # pixel_format: "SRGGB8"
   # pixel_format: "SRGGB16"
