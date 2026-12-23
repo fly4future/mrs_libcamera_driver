@@ -73,6 +73,15 @@ libcamera::PixelFormat get_16bit_variant(const libcamera::PixelFormat& pixelform
   return {};
 }
 
+int get_default_sensor_bit_depth(const libcamera::PixelFormat& pixelformat)
+{
+  if (pixelformat == cam::R8)
+    return 8;
+  if (pixelformat == cam::R16)
+    return 10;
+  return 0;
+}
+
 libcamera::StreamFormats get_common_stream_formats(const libcamera::StreamFormats& formats)
 {
   std::map<libcamera::PixelFormat, std::vector<libcamera::SizeRange>> common_stream_formats;

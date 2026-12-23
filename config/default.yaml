@@ -46,6 +46,12 @@ libcamera_driver:
   ## |                     optional parameters                    #
   ## --------------------------------------------------------------
 
+  # Bit depth of the sensor mode, such as 8 or 10. This is what the sensor sends, not the published pixel_format.
+  # Fewer bits can allow a higher frame rate. The sensor must have a mode with this bit depth and exactly the resolution
+  # above: `rpicam-hello --list-cameras` lists the modes. 0 lets libcamera choose the mode.
+  # When not set, R8 uses 8 and R16 uses 10 if the sensor has such a mode. Otherwise libcamera chooses the mode.
+  # sensor_bit_depth: 8
+
   # documentation: https://docs.libcamera.org/master/public-api/namespacelibcamera_1_1controls.html
   control:
     fps: 20 # [Hz] Note: fps is set as 1000000/frame_duration_limits

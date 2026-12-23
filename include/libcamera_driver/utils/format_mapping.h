@@ -24,4 +24,7 @@ FormatType format_type(const libcamera::PixelFormat& pixelformat);
 // this driver narrows it back to 8-bit
 libcamera::PixelFormat get_16bit_variant(const libcamera::PixelFormat& pixelformat);
 
+// Get the sensor bit depth to request for a pixel format, 0 if there is no preference
+int get_default_sensor_bit_depth(const libcamera::PixelFormat& pixelformat);
+
 libcamera::StreamFormats get_common_stream_formats(const libcamera::StreamFormats& formats);

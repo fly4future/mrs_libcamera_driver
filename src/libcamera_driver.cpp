@@ -231,6 +231,7 @@ namespace libcamera_driver
     std::string calib_url;
     int resolution_width;
     int resolution_height;
+    int sensor_bit_depth;
 
     param_loader.loadParam("frame_id", frame_id_);
     param_loader.loadParam("calib_url", calib_url);
@@ -242,6 +243,7 @@ namespace libcamera_driver
     param_loader.loadParam("pixel_format", pixel_format);
     param_loader.loadParam("resolution/width", resolution_width);
     param_loader.loadParam("resolution/height", resolution_height);
+    param_loader.loadParam("sensor_bit_depth", sensor_bit_depth, -1); // negative: derive from the pixel format
     param_loader.loadParam("use_ros_time", _use_ros_time_);
     param_loader.loadParam("dmabuf_sync", dmabuf_sync_, true);
 
@@ -374,6 +376,21 @@ namespace libcamera_driver
       scfg.size = size;
     }
 
+    // Without a sensor configuration libcamera picks the sensor mode itself, and it prefers a higher bit depth over
+    // a higher frame rate
+    const bool bit_depth_derived = sensor_bit_depth < 0;
+    if (bit_depth_derived)
+      sensor_bit_depth = get_default_sensor_bit_depth(scfg.pixelFormat);
+
+    if (sensor_bit_depth > 0)
+    {
+      libcamera::SensorConfiguration sensor_config;
+      sensor_config.bitDepth = sensor_bit_depth;
+      sensor_config.outputSize = scfg.size;
+      cfg->sensorConfig = sensor_config;
+      RCLCPP_INFO_STREAM(node_->get_logger(), "Requesting sensor mode " << scfg.size << ", " << sensor_bit_depth << "-bit");
+    }
+
     // The StillCapture/Raw roles default to a very low buffer count on the RPi pipeline
     // (often 1). With so few buffers the sensor stalls the moment our callback is still
     // holding one, capping the rate far below the requested fps. Give the pipeline enough
@@ -384,7 +401,19 @@ namespace libcamera_driver
     // store selected stream configuration
     const libcamera::StreamConfiguration selected_scfg = scfg;
 
-    switch (cfg->validate())
+    libcamera::CameraConfiguration::Status cfg_status = cfg->validate();
+
+    // The derived bit depth is only a preference, unlike one set by the user
+    if (cfg_status == libcamera::CameraConfiguration::Invalid && bit_depth_derived && cfg->sensorConfig)
+    {
+      RCLCPP_WARN_STREAM(node_->get_logger(), "No usable " << sensor_bit_depth << "-bit sensor mode with resolution " << selected_scfg.size
+                                                           << ", letting libcamera choose the mode");
+      cfg->sensorConfig.reset();
+      scfg = selected_scfg; // the failed validation may have modified it
+      cfg_status = cfg->validate();
+    }
+
+    switch (cfg_status)
     {
 
     case libcamera::CameraConfiguration::Valid: {
@@ -404,6 +433,8 @@ namespace libcamera_driver
 
     case libcamera::CameraConfiguration::Invalid: {
       RCLCPP_ERROR(node_->get_logger(), "Failed to valid stream configuration");
+      if (cfg->sensorConfig)
+        RCLCPP_ERROR(node_->get_logger(), "Check that the sensor has a mode with the requested sensor_bit_depth and resolution");
       rclcpp::shutdown();
 
       return;
